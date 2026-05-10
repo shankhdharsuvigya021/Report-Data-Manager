@@ -154,7 +154,7 @@ export default function ProductDetail() {
             <Card className="overflow-hidden">
               <div className="aspect-square bg-muted/20 flex items-center justify-center p-4">
                 {product.imageUrl ? (
-                  <img src={product.imageUrl} alt={product.title} className="object-contain w-full h-full mix-blend-multiply" />
+                  <img src={product.imageUrl} alt={product.title} className="object-cover w-full h-full" />
                 ) : (
                   <span className="font-serif text-6xl text-muted-foreground opacity-20">{product.title.charAt(0)}</span>
                 )}

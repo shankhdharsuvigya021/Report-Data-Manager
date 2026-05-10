@@ -39,9 +39,9 @@ export default function Landing() {
                 Start tracking free
               </Button>
             </Link>
-            <Link href="/sign-in" className="w-full sm:w-auto">
-              <Button size="lg" variant="outline" className="w-full text-lg h-14 px-8" data-testid="link-signin-hero">
-                I have an account
+            <Link href="/demo" className="w-full sm:w-auto">
+              <Button size="lg" variant="outline" className="w-full text-lg h-14 px-8">
+                See live demo
               </Button>
             </Link>
           </div>

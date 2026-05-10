@@ -14,6 +14,8 @@ import Dashboard from "@/pages/Dashboard";
 import ProductDetail from "@/pages/ProductDetail";
 import Notifications from "@/pages/Notifications";
 import Profile from "@/pages/Profile";
+import Demo from "@/pages/Demo";
+import DemoProduct from "@/pages/DemoProduct";
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -182,6 +184,8 @@ function ClerkProviderWithRoutes() {
           <Route path="/dashboard/:id" component={() => <ProtectedRoute component={ProductDetail} />} />
           <Route path="/notifications" component={() => <ProtectedRoute component={Notifications} />} />
           <Route path="/profile" component={() => <ProtectedRoute component={Profile} />} />
+          <Route path="/demo" component={Demo} />
+          <Route path="/demo/:id" component={DemoProduct} />
           <Route component={NotFound} />
         </Switch>
       </QueryClientProvider>
