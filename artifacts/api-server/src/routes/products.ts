@@ -259,6 +259,8 @@ router.post("/products/:id/refresh", requireAuth, async (req, res): Promise<void
       highestPrice: String(highest),
       inStock: scrapeResult.inStock,
       isDemo: scrapeResult.isDemo,
+      imageUrl: scrapeResult.imageUrl ?? existing.imageUrl,
+      title: scrapeResult.title ?? existing.title,
     })
     .where(eq(trackedProductsTable.id, params.data.id))
     .returning();

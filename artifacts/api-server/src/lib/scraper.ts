@@ -96,8 +96,9 @@ function detectCategory(titleOrSlug: string): Category {
   if (/boat|jbl|skullcandy|noise|realme\s*buds|earbuds|headphone|airpods|rockerz|airdopes/.test(t)) return "headphone_budget";
   if (/\bwatch\b|smartwatch|fitbit|garmin|galaxy\s*watch|apple\s*watch/.test(t)) return "smartwatch";
   if (/\bipad\b|tablet|samsung\s*tab|lenovo\s*tab/.test(t)) return "tablet";
-  if (/\bcamera\b|canon|nikon|sony\s*alpha|fujifilm/.test(t)) return "camera";
-  if (/\bfan\b|refrigerator|washing\s*machine|air\s*conditioner|mixer|pressure\s*cooker|geyser/.test(t)) return "appliance";
+  // "camera" must appear as a product type (DSLR, mirrorless, action cam) — not a feature (e.g. "13 MP camera")
+  if (/\bdslr\b|\bmirrorless\b|action\s*cam|camera\s*body|point.and.shoot|canon\s*(eos|powershot)|nikon\s*(d\d|z\d)|sony\s*alpha|fujifilm|gopro/.test(t)) return "camera";
+  if (/echo\s*(show|dot|pop|studio)|alexa|smart\s*speaker|smart\s*display|\bfan\b|refrigerator|washing\s*machine|air\s*conditioner|mixer|pressure\s*cooker|geyser/.test(t)) return "appliance";
   if (/\bkurti\b|saree|jeans|shirt|t-shirt|dress|trousers|salwar|kurta/.test(t)) return "clothing";
   return "default";
 }
@@ -203,7 +204,7 @@ async function tryLiveScrape(url: string, domain: string): Promise<Partial<Scrap
 
   // 1. JSON-LD schema.org Product
   $('script[type="application/ld+json"]').each((_, el) => {
-    if (price && title) return;
+    if (price && title && imageUrl) return; // only stop when ALL three are found
     try {
       const raw = $(el).html() || "";
       const data = JSON.parse(raw);
@@ -222,8 +223,8 @@ async function tryLiveScrape(url: string, domain: string): Promise<Partial<Scrap
         }
         if (!imageUrl) {
           const img = obj["image"];
-          if (typeof img === "string") imageUrl = img;
-          else if (Array.isArray(img) && typeof img[0] === "string") imageUrl = img[0] as string;
+          if (typeof img === "string" && img.startsWith("http")) imageUrl = img;
+          else if (Array.isArray(img) && typeof img[0] === "string" && (img[0] as string).startsWith("http")) imageUrl = img[0] as string;
         }
       }
     } catch { /* ignore */ }
@@ -236,7 +237,7 @@ async function tryLiveScrape(url: string, domain: string): Promise<Partial<Scrap
   }
   if (!imageUrl) {
     const og = $('meta[property="og:image"]').attr("content");
-    if (og) imageUrl = og;
+    if (og && og.startsWith("http")) imageUrl = og;
   }
   if (!price) {
     const ogPrice =
@@ -259,6 +260,15 @@ async function tryLiveScrape(url: string, domain: string): Promise<Partial<Scrap
       const whole = $(".a-price-whole").first().text().replace(/[,\.]/g, "");
       if (whole) price = cleanPrice(whole);
     }
+    // Amazon product image — try high-res then regular src
+    if (!imageUrl) {
+      const hiRes = $("#landingImage").attr("data-old-hires");
+      if (hiRes && hiRes.startsWith("http")) imageUrl = hiRes;
+    }
+    if (!imageUrl) {
+      const src = $("#landingImage").attr("src") || $("#imgTagWrapperId img").first().attr("src");
+      if (src && src.startsWith("http") && !src.startsWith("data:")) imageUrl = src;
+    }
   }
 
   // 4. Flipkart-specific
@@ -273,6 +283,15 @@ async function tryLiveScrape(url: string, domain: string): Promise<Partial<Scrap
     if (!price) {
       const fp = $("div._30jeq3._16Jk6d").text() || $("div._30jeq3").first().text();
       if (fp) price = cleanPrice(fp);
+    }
+    // Flipkart product image
+    if (!imageUrl) {
+      const src =
+        $("div._2r_T1I img").first().attr("src") ||
+        $("img.DByuf4").first().attr("src") ||
+        $("img._2r_T1I").first().attr("src") ||
+        $("img._396cs4").first().attr("src");
+      if (src && src.startsWith("http")) imageUrl = src;
     }
   }
 
