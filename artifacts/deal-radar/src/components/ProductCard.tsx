@@ -58,7 +58,7 @@ export function ProductCard({ product }: { product: TrackedProduct }) {
               <span className="text-xl font-bold font-serif tracking-tight flex items-center gap-1.5">
                 {product.currency}{product.currentPrice.toLocaleString("en-IN")}
                 {isBelowTarget && (
-                  <AlertCircle className="h-4 w-4 text-primary animate-pulse" title={`Below target of ${product.currency}${product.targetPrice}`} />
+                  <AlertCircle className="h-4 w-4 text-primary animate-pulse" aria-label={`Below target of ${product.currency}${product.targetPrice}`} />
                 )}
               </span>
               {product.lowestPrice && (

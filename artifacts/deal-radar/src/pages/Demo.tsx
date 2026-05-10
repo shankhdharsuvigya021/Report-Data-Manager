@@ -1,163 +1,216 @@
 import { Link } from "wouter";
+import { useUser } from "@clerk/react";
+import { AreaChart, Area, ResponsiveContainer } from "recharts";
 import { DEMO_PRODUCTS } from "@/data/demoProducts";
+import type { DemoProduct } from "@/data/demoProducts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TrendingDown, Radar, Bell, ArrowRight, BarChart2, Target } from "lucide-react";
+import { Layout } from "@/components/layout";
+import { Radar, TrendingDown, ArrowRight, Zap } from "lucide-react";
 
-function DemoProductCard({ product }: { product: typeof DEMO_PRODUCTS[0] }) {
-  const savings = product.highestPrice - product.currentPrice;
-  const savingsPct = Math.abs(product.priceChangePercent);
+function Sparkline({ data, id }: { data: { price: number }[]; id: string }) {
+  const gradId = `sg-${id}`;
+  return (
+    <ResponsiveContainer width="100%" height={52}>
+      <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="hsl(160 84% 39%)" stopOpacity={0.35} />
+            <stop offset="95%" stopColor="hsl(160 84% 39%)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <Area
+          type="monotone"
+          dataKey="price"
+          stroke="hsl(160 84% 39%)"
+          strokeWidth={1.5}
+          fill={`url(#${gradId})`}
+          dot={false}
+          isAnimationActive={false}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+function DemoCard({ product }: { product: DemoProduct }) {
+  const avg = Math.round(
+    product.history.reduce((s, h) => s + h.price, 0) / product.history.length,
+  );
+  const pct = Math.abs(product.priceChangePercent);
 
   return (
     <Link href={`/demo/${product.id}`}>
-      <Card className="group overflow-hidden flex flex-col hover:border-primary/50 transition-all hover:shadow-lg hover:shadow-primary/5 bg-card h-full cursor-pointer">
-        <div className="relative aspect-[4/3] bg-muted/20 border-b overflow-hidden">
+      <div className="group bg-card border border-border rounded-2xl overflow-hidden flex flex-col hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-200 cursor-pointer h-full">
+        {/* Image */}
+        <div className="relative overflow-hidden bg-muted/20" style={{ aspectRatio: "4/3" }}>
           <img
             src={product.imageUrl}
             alt={product.title}
-            className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
-          <div className="absolute top-2 right-2">
-            <Badge className="bg-primary/90 text-primary-foreground text-[10px] font-bold tracking-wider">
-              <TrendingDown className="h-2.5 w-2.5 mr-1" />
-              -{savingsPct.toFixed(0)}%
-            </Badge>
-          </div>
-          <div className="absolute bottom-2 left-2">
-            <Badge variant="outline" className="bg-black/60 backdrop-blur-sm text-xs border-white/20 text-white">
-              {product.source}
-            </Badge>
+          {/* Price drop badge */}
+          <div className="absolute bottom-3 right-3">
+            <span className="inline-flex items-center gap-1 bg-emerald-500/90 text-white text-xs font-bold px-2 py-1 rounded-full backdrop-blur-sm">
+              <TrendingDown className="h-3 w-3" />
+              {pct.toFixed(1)}%
+            </span>
           </div>
         </div>
 
-        <CardContent className="p-4 flex-1 flex flex-col gap-3">
-          <h3 className="font-medium text-sm line-clamp-2 leading-tight group-hover:text-primary transition-colors">
+        {/* Info */}
+        <div className="p-4 flex flex-col gap-2 flex-1">
+          <p className="text-xs text-muted-foreground font-medium">{product.source}</p>
+          <p className="text-sm font-semibold leading-snug line-clamp-2 group-hover:text-primary transition-colors">
             {product.title}
-          </h3>
+          </p>
 
-          <div className="mt-auto space-y-1">
-            <div className="flex items-end justify-between">
-              <span className="text-xl font-bold font-serif">
-                {product.currency}{product.currentPrice.toLocaleString("en-IN")}
-              </span>
-              <span className="text-xs text-primary font-semibold">
-                Saved {product.currency}{savings.toLocaleString("en-IN")}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Was {product.currency}{product.highestPrice.toLocaleString("en-IN")}</span>
-              <span>Lowest: {product.currency}{product.lowestPrice.toLocaleString("en-IN")}</span>
-            </div>
-            {product.targetPrice && (
-              <div className="flex items-center gap-1 text-xs text-amber-400/80">
-                <Target className="h-3 w-3" />
-                Target: {product.currency}{product.targetPrice.toLocaleString("en-IN")}
-              </div>
-            )}
+          <div className="mt-auto pt-2 space-y-1">
+            <p className="text-2xl font-bold tracking-tight">
+              {product.currency}{product.currentPrice.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Lowest {product.currency}{product.lowestPrice.toLocaleString("en-IN")}
+              {" · "}
+              Avg {product.currency}{avg.toLocaleString("en-IN")}
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* Sparkline */}
+        <div className="px-2 pb-2">
+          <Sparkline data={product.history} id={product.id} />
+        </div>
+      </div>
     </Link>
   );
 }
 
-export default function Demo() {
+function DemoContent() {
+  const avgDrop = (
+    DEMO_PRODUCTS.reduce((s, p) => s + Math.abs(p.priceChangePercent), 0) /
+    DEMO_PRODUCTS.length
+  ).toFixed(0);
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Nav */}
-      <header className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/">
-            <div className="flex items-center gap-2.5 cursor-pointer">
-              <img src="/logo.svg" alt="DealRadar" className="h-7 w-7" />
-              <span className="font-serif font-bold text-lg tracking-tight">DealRadar</span>
-            </div>
-          </Link>
-          <div className="flex items-center gap-3">
-            <Link href="/sign-in">
-              <Button variant="ghost" size="sm">Sign In</Button>
-            </Link>
-            <Link href="/sign-up">
-              <Button size="sm">Get Started Free</Button>
-            </Link>
+    <div className="py-8 space-y-10">
+      {/* Header row */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
+        <div className="space-y-3 max-w-2xl">
+          <div className="flex items-center gap-2 text-primary text-sm font-semibold uppercase tracking-widest">
+            <Zap className="h-4 w-4" />
+            Demo Showcase
           </div>
-        </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-16">
-        {/* Hero */}
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <Badge variant="outline" className="text-primary border-primary/30 bg-primary/5 px-4 py-1 text-sm">
-            Live Demo · No sign-up needed
-          </Badge>
           <h1 className="text-4xl sm:text-5xl font-serif font-bold tracking-tight">
-            See DealRadar in action
+            {DEMO_PRODUCTS.length} curated INR products
           </h1>
-          <p className="text-lg text-muted-foreground">
-            These 6 real products are being tracked right now. Click any product to explore its full price history chart.
+          <p className="text-muted-foreground leading-relaxed">
+            A representative sample of what your DealRadar dashboard will look like.
+            Each card shows a real product image, retail source and a 60-day price
+            history sparkline — all in ₹ INR.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link href="/sign-up">
-              <Button size="lg" className="gap-2">
-                Start tracking your own products
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
         </div>
-
-        {/* Stats strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { icon: Radar, label: "Products tracked", value: `${DEMO_PRODUCTS.length}` },
-            { icon: TrendingDown, label: "Avg. price drop", value: `${(DEMO_PRODUCTS.reduce((a,p) => a + Math.abs(p.priceChangePercent), 0) / DEMO_PRODUCTS.length).toFixed(0)}%` },
-            { icon: Target, label: "Below target", value: `${DEMO_PRODUCTS.filter(p => p.targetPrice && p.currentPrice <= p.targetPrice).length}` },
-            { icon: Bell, label: "Alerts fired", value: "12" },
-          ].map(({ icon: Icon, label, value }) => (
-            <Card key={label} className="bg-card">
-              <CardContent className="p-5 flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                  <Icon className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <div className="text-xl font-bold font-serif">{value}</div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wider">{label}</div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Product grid */}
-        <div>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-serif font-bold tracking-tight">Tracked Products</h2>
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <BarChart2 className="h-4 w-4" />
-              Click any card for full price history
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {DEMO_PRODUCTS.map((product) => (
-              <DemoProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-
-        {/* CTA */}
-        <div className="rounded-2xl bg-primary/5 border border-primary/20 p-8 sm:p-12 text-center space-y-4">
-          <h2 className="text-3xl font-serif font-bold tracking-tight">Ready to track your own products?</h2>
-          <p className="text-muted-foreground max-w-lg mx-auto">
-            Sign up free and paste any Amazon, Flipkart, or Myntra URL. We'll watch the price and alert you the moment it drops.
-          </p>
+        <div className="shrink-0">
           <Link href="/sign-up">
-            <Button size="lg" className="mt-2 gap-2">
-              Start tracking free · No card needed
+            <Button size="lg" className="gap-2 whitespace-nowrap">
+              Track your own
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
+      </div>
+
+      {/* Stats strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { label: "Products tracked", value: String(DEMO_PRODUCTS.length) },
+          { label: "Avg. price drop", value: `${avgDrop}%` },
+          {
+            label: "Below target",
+            value: String(
+              DEMO_PRODUCTS.filter(
+                (p) => p.targetPrice != null && p.currentPrice <= p.targetPrice,
+              ).length,
+            ),
+          },
+          { label: "Alerts fired", value: "24" },
+        ].map(({ label, value }) => (
+          <div
+            key={label}
+            className="bg-card border border-border rounded-xl p-4 space-y-1"
+          >
+            <p className="text-2xl font-bold font-serif">{value}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Product grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        {DEMO_PRODUCTS.map((product) => (
+          <DemoCard key={product.id} product={product} />
+        ))}
+      </div>
+
+      {/* CTA */}
+      <div className="rounded-2xl bg-primary/5 border border-primary/20 p-8 sm:p-12 text-center space-y-4">
+        <h2 className="text-3xl font-serif font-bold tracking-tight">
+          Ready to track your own products?
+        </h2>
+        <p className="text-muted-foreground max-w-lg mx-auto">
+          Sign up free and paste any Amazon, Flipkart, or Myntra URL. We'll watch
+          the price and alert you the moment it drops.
+        </p>
+        <Link href="/sign-up">
+          <Button size="lg" className="mt-2 gap-2">
+            Start tracking free · No card needed
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function PublicHeader() {
+  return (
+    <header className="border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <Link href="/">
+          <div className="flex items-center gap-2.5 cursor-pointer">
+            <Radar className="h-6 w-6 text-primary" />
+            <span className="font-serif font-bold text-lg tracking-tight">DealRadar</span>
+          </div>
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/sign-in">
+            <Button variant="ghost" size="sm">Sign In</Button>
+          </Link>
+          <Link href="/sign-up">
+            <Button size="sm">Get Started Free</Button>
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default function Demo() {
+  const { isSignedIn } = useUser();
+
+  if (isSignedIn) {
+    return (
+      <Layout>
+        <DemoContent />
+      </Layout>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <PublicHeader />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <DemoContent />
       </div>
     </div>
   );
