@@ -3,13 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: DealRadar API - Price Tracking and Smart Alert System
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: products
+    description: Tracked products
+  - name: price-history
+    description: Price history
+  - name: notifications
+    description: In-app notifications
+  - name: scraper
+    description: Product scraping
+
 paths:
   /healthz:
     get:
@@ -24,6 +33,238 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all tracked products for the authenticated user
+      responses:
+        "200":
+          description: List of tracked products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrackedProduct"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Add a product to track by URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Product created and tracking started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackedProduct"
+        "400":
+          description: Invalid input
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a single tracked product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackedProduct"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update product settings (target price, etc.)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackedProduct"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Stop tracking a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /products/{id}/refresh:
+    post:
+      operationId: refreshProduct
+      tags: [products]
+      summary: Manually re-scrape a product's current price
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated product after refresh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackedProduct"
+        "404":
+          description: Not found
+
+  /products/{id}/history:
+    get:
+      operationId: getProductHistory
+      tags: [price-history]
+      summary: Get the full price history for a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Price history entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PricePoint"
+        "404":
+          description: Not found
+
+  /products/stats/summary:
+    get:
+      operationId: getWatchlistSummary
+      tags: [products]
+      summary: Get watchlist summary stats (total tracked, cheapest deal, best saving today)
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistSummary"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List all in-app notifications for the user
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppNotification"
+
+  /notifications/unread-count:
+    get:
+      operationId: getUnreadCount
+      tags: [notifications]
+      summary: Get count of unread notifications
+      responses:
+        "200":
+          description: Unread notification count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: Updated unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a single notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppNotification"
+
+  /scrape:
+    post:
+      operationId: scrapeProduct
+      tags: [scraper]
+      summary: Scrape a product URL to extract price, title, image, stock info
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScrapeRequest"
+      responses:
+        "200":
+          description: Scraped product data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScrapeResult"
+        "400":
+          description: Invalid URL
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +275,172 @@ components:
       required:
         - status
 
+    TrackedProduct:
+      type: object
+      required:
+        - id
+        - userId
+        - url
+        - title
+        - currentPrice
+        - currency
+        - inStock
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        url:
+          type: string
+        title:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        currentPrice:
+          type: number
+        lowestPrice:
+          type: number
+        highestPrice:
+          type: number
+        targetPrice:
+          type: ["number", "null"]
+        currency:
+          type: string
+        inStock:
+          type: boolean
+        source:
+          type: ["string", "null"]
+        priceChangePercent:
+          type: ["number", "null"]
+        isDemo:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          minLength: 1
+        targetPrice:
+          type: ["number", "null"]
+
+    ProductUpdate:
+      type: object
+      properties:
+        targetPrice:
+          type: ["number", "null"]
+
+    PricePoint:
+      type: object
+      required:
+        - id
+        - productId
+        - price
+        - observedAt
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        price:
+          type: number
+        observedAt:
+          type: string
+          format: date-time
+
+    WatchlistSummary:
+      type: object
+      required:
+        - totalTracked
+        - belowTargetCount
+        - outOfStockCount
+        - avgSavingPercent
+      properties:
+        totalTracked:
+          type: integer
+        belowTargetCount:
+          type: integer
+        outOfStockCount:
+          type: integer
+        avgSavingPercent:
+          type: number
+
+    AppNotification:
+      type: object
+      required:
+        - id
+        - userId
+        - type
+        - message
+        - isRead
+        - createdAt
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        productId:
+          type: ["integer", "null"]
+        productTitle:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [price_drop, back_in_stock, target_reached]
+        message:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    UnreadCount:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+
+    ScrapeRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          minLength: 1
+
+    ScrapeResult:
+      type: object
+      required:
+        - title
+        - currentPrice
+        - currency
+        - inStock
+        - isDemo
+      properties:
+        title:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        currentPrice:
+          type: number
+        currency:
+          type: string
+        inStock:
+          type: boolean
+        source:
+          type: ["string", "null"]
+        isDemo:
+          type: boolean
